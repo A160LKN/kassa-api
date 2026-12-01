@@ -1,6 +1,6 @@
 # Касса — API продажи билетов на Node.js и TypeScript
 
-[![CI](https://github.com/A160LKN/kassa-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/A160LKN/kassa-api/actions/workflows/ci.yml)
+[![CI](https://github.com/A160LKN/kassa-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/A160LKN/kassa-api/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-3d5f8a)](LICENSE)
 
 [EN](README.en.md)
 
@@ -11,6 +11,13 @@
 **Работает онлайн:** [документация API — попробовать запросы прямо в браузере](https://kassa-api-419n.onrender.com/docs). Сервер на бесплатном хостинге засыпает после простоя, поэтому первый запрос может идти до минуты. Локально — `http://localhost:3000/docs`. Демо-аккаунты: `organizer@kassa.kz` и `buyer@kassa.kz`, пароль `kassa-demo`. Тестовые карты: `tok_success` — оплата пройдёт, `tok_declined` — банк отклонит.
 
 <img src="docs/screenshots/swagger.png" alt="Swagger: все эндпоинты Кассы по разделам — вход, события, бронь, заказы, вебхуки" width="720">
+
+## О проекте
+
+- **Назначение:** API продажи билетов на мероприятия.
+- **Какую задачу решает:** одно место не должно продаться дважды, а повторный запрос или вебхук — списать деньги второй раз.
+- **Для кого:** бэкенд-разработчики и QA, тестирующие API.
+- **Статус:** демо API с документацией опубликовано на Render.
 
 ## Как идёт покупка
 
@@ -99,3 +106,9 @@ tests/
 ├── integration/        — гонки на PostgreSQL
 └── api/                — HTTP целиком
 ```
+
+## Авторство и лицензия
+
+© 2026 Айбол Казбаев. Исходный код открыт по лицензии MIT ([LICENSE](LICENSE)): его можно использовать, изменять и распространять при сохранении уведомления об авторских правах. Название проекта и его оформление лицензией не передаются.
+
+Вопросы и предложения — [aibolkazbayev@gmail.com](mailto:aibolkazbayev@gmail.com) · [LinkedIn](https://www.linkedin.com/in/aibolkazbayev/). Об уязвимостях — по [политике безопасности](SECURITY.md).

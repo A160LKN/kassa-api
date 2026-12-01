@@ -1,6 +1,6 @@
 # Kassa — a ticketing API on Node.js and TypeScript
 
-[![CI](https://github.com/A160LKN/kassa-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/A160LKN/kassa-api/actions/workflows/ci.yml)
+[![CI](https://github.com/A160LKN/kassa-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/A160LKN/kassa-api/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-3d5f8a)](LICENSE)
 
 [RU](README.md)
 
@@ -11,6 +11,13 @@ A backend for selling event tickets: seating plans, 10-minute seat holds, orders
 **Live:** [API docs — try requests right in the browser](https://kassa-api-419n.onrender.com/docs). The free server sleeps when idle, so the first request can take up to a minute. Demo accounts: `organizer@kassa.kz` and `buyer@kassa.kz`, password `kassa-demo`. Test cards: `tok_success` — the payment goes through, `tok_declined` — the bank declines.
 
 <img src="docs/screenshots/swagger.png" alt="Swagger: every Kassa endpoint grouped by section — auth, events, holds, orders, webhooks" width="720">
+
+## About
+
+- **Purpose:** A ticketing API for events.
+- **Problem it solves:** A seat must never be sold twice, and a retried request or webhook must never charge twice.
+- **Who it is for:** Backend developers and QA engineers testing APIs.
+- **Status:** Live API with docs published on Render.
 
 ## How a purchase works
 
@@ -81,3 +88,9 @@ npm test                  # all tests
 npm run test:coverage     # with coverage
 npm run lint && npm run typecheck
 ```
+
+## Authorship and license
+
+© 2026 Aibol Kazbayev. The source code is available under the MIT License ([LICENSE](LICENSE)): you may use, modify and distribute it provided the copyright notice is kept. The project name and visual identity are not licensed.
+
+Questions and suggestions — [aibolkazbayev@gmail.com](mailto:aibolkazbayev@gmail.com) · [LinkedIn](https://www.linkedin.com/in/aibolkazbayev/). Vulnerabilities — see the [security policy](SECURITY.md).
