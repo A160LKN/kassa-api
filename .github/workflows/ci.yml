@@ -40,6 +40,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
+      - name: В CHANGELOG.md есть раздел текущей версии из package.json
+        run: node scripts/release-notes.mjs > /dev/null
       - name: Миграции совпадают со схемой
         run: npx drizzle-kit generate --name ci-check && git diff --exit-code drizzle/
       - name: Тесты (юнит, гонки на PostgreSQL, API) с порогом покрытия
