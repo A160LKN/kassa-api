@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/A160LKN/kassa-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/A160LKN/kassa-api/actions/workflows/ci.yml)
 
-[Русский](README.md) · **English**
+[RU](README.md)
 
 A backend for selling event tickets: seating plans, 10-minute seat holds, orders and payment through a payment service with a signed webhook. A domain where mistakes cost money: a seat must never be sold twice, money must never be charged twice, and a payment that arrives after the hold expired must be refunded. _Kassa_ means "box office".
 
