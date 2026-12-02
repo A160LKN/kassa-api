@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { inDays, makeApp, PASSWORD, publishedEvent, register, type TestContext } from '../helpers.js';
 
 let ctx: TestContext;
@@ -257,8 +258,14 @@ describe('события', () => {
     expect((await ctx.app.inject({ method: 'GET', url: '/health' })).json()).toEqual({ status: 'ok' });
     expect((await ctx.app.inject({ method: 'GET', url: '/' })).headers.location).toBe('/docs');
     const spec = (await ctx.app.inject({ method: 'GET', url: '/docs/json' })).json<{
+      info: { version: string };
       paths: Record<string, unknown>;
     }>();
+    // Версия в OpenAPI берётся из package.json, а не записана в коде второй раз
+    const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
+      version: string;
+    };
+    expect(spec.info.version).toBe(pkg.version);
     expect(Object.keys(spec.paths)).toEqual(
       expect.arrayContaining(['/events/{id}/holds', '/orders/{id}/pay', '/webhooks/payments']),
     );

@@ -107,6 +107,10 @@ tests/
 └── api/                — HTTP целиком
 ```
 
+## Версии
+
+Версии — по [Semantic Versioning](https://semver.org/lang/ru/), единственный источник — `version` в `package.json` (её же показывает OpenAPI на `/docs`). Что изменилось в каждой версии — [CHANGELOG.md](CHANGELOG.md) и [релизы](https://github.com/A160LKN/kassa-api/releases); правила версий и выпуска — [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Авторство и лицензия
 
 © 2026 Айбол Казбаев. Исходный код открыт по лицензии MIT ([LICENSE](LICENSE)): его можно использовать, изменять и распространять при сохранении уведомления об авторских правах. Название проекта и его оформление лицензией не передаются.

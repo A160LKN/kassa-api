@@ -89,6 +89,10 @@ npm run test:coverage     # with coverage
 npm run lint && npm run typecheck
 ```
 
+## Versions
+
+Versions follow [Semantic Versioning](https://semver.org/); the single source is `version` in `package.json` (OpenAPI on `/docs` shows the same). What changed in each version — [CHANGELOG.md](CHANGELOG.md) (in Russian) and [releases](https://github.com/A160LKN/kassa-api/releases); versioning and release rules — [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Authorship and license
 
 © 2026 Aibol Kazbayev. The source code is available under the MIT License ([LICENSE](LICENSE)): you may use, modify and distribute it provided the copyright notice is kept. The project name and visual identity are not licensed.

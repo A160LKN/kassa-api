@@ -1,0 +1,54 @@
+name: Release
+
+# Релиз GitHub создаётся сам, когда в main приходит новая версия в package.json и CI на этом коммите
+# прошёл. Тег vX.Y.Z ставится на этот коммит, текст релиза — раздел версии из CHANGELOG.md.
+# Если тег уже есть, ничего не происходит — повторный прогон безопасен.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Релиз версии из package.json
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Версия и наличие тега
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "v$version уже выпущена — пропускаю"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Создать релиз
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          node scripts/release-notes.mjs "$VERSION" > release-notes.md
+          gh release create "v$VERSION" --target "$SHA" --title "v$VERSION" --notes-file release-notes.md --latest

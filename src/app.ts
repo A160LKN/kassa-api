@@ -18,6 +18,7 @@ import { users } from './db/schema.js';
 import { TEST_CARDS, type PaymentGateway } from './gateway/gateway.js';
 import { clientIp } from './lib/client-ip.js';
 import { AppError } from './lib/errors.js';
+import { APP_VERSION } from './lib/version.js';
 import {
   createToken,
   hashPassword,
@@ -91,7 +92,7 @@ export async function buildApp({ config, db, gateway }: Deps) {
     openapi: {
       info: {
         title: 'Касса API',
-        version: '1.0.0',
+        version: APP_VERSION,
         description:
           'Продажа билетов: бронь мест на 10 минут, заказ, оплата через платёжный сервис с вебхуком. ' +
           `Тестовые карты: ${Object.entries(TEST_CARDS)
