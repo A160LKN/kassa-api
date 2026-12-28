@@ -190,6 +190,78 @@ it('уборка освобождает истёкшие брони и зака�
   expect(await sweep(ctx.db)).toEqual({ orders: 0, seats: 0 }); // повторный запуск ничего не ломает
 });
 
+describe('уборка трогает только заказы, которые ждут оплаты', () => {
+  /** Заказ на одно место, срок оплаты которого истёк два часа назад. */
+  async function oldOrder(status: 'paid' | 'cancelled' | 'refunded', paymentId: string | null) {
+    const organizer = await register(ctx.app, 'organizer');
+    const event = await publishedEvent(ctx.app, organizer);
+    const buyer = await register(ctx.app);
+    const seatId = event.seats[0]?.id ?? 0;
+    await holdSeats(ctx.db, event.id, buyer.id, [seatId], 10);
+    const order = await createOrder(ctx.db, buyer.id, event.id, [seatId], 15);
+    await ctx.db
+      .update(orders)
+      .set({ status, paymentId, expiresAt: sql`now() - interval '2 hours'` })
+      .where(eq(orders.id, order.id));
+    await ctx.db
+      .update(seats)
+      .set(
+        status === 'paid'
+          ? { status: 'sold', heldBy: null, holdExpiresAt: null }
+          : { status: 'free', heldBy: null, holdExpiresAt: null, orderId: null },
+      )
+      .where(eq(seats.id, seatId));
+    const read = async () => (await ctx.db.select().from(orders).where(eq(orders.id, order.id)))[0];
+    return { organizer, event, order, read };
+  }
+
+  it.each([
+    ['paid', 'pay_old'],
+    ['cancelled', null],
+    ['refunded', 'pay_old'],
+  ] as const)('заказ %s со сроком оплаты 2 часа назад не меняется', async (status, paymentId) => {
+    const { read } = await oldOrder(status, paymentId);
+    const before = await read();
+
+    expect(await sweep(ctx.db)).toEqual({ orders: 0, seats: 0 });
+    expect(await read()).toEqual(before);
+  });
+
+  it('отмена события после уборки возвращает деньги за оплаченный заказ', async () => {
+    const { organizer, event, order, read } = await oldOrder('paid', 'pay_old');
+    await sweep(ctx.db);
+
+    const response = await ctx.app.inject({
+      method: 'POST',
+      url: `/events/${event.id}/cancel`,
+      headers: organizer.headers,
+    });
+
+    expect(response.json()).toEqual({ refunded: 1 });
+    expect(ctx.gateway.refunds).toEqual([{ paymentId: 'pay_old', amount: order.total }]);
+    expect((await read())?.status).toBe('refunded');
+  });
+
+  it('заказ с начатой оплатой ждёт вебхук час после срока и только потом истекает', async () => {
+    const organizer = await register(ctx.app, 'organizer');
+    const event = await publishedEvent(ctx.app, organizer);
+    const buyer = await register(ctx.app);
+    const seatId = event.seats[0]?.id ?? 0;
+    await holdSeats(ctx.db, event.id, buyer.id, [seatId], 10);
+    const order = await createOrder(ctx.db, buyer.id, event.id, [seatId], 15);
+    const expiredAgo = (minutes: number) =>
+      ctx.db
+        .update(orders)
+        .set({ paymentId: 'pay_slow', expiresAt: sql`now() - make_interval(mins => ${minutes})` })
+        .where(eq(orders.id, order.id));
+
+    await expiredAgo(30);
+    expect((await sweep(ctx.db)).orders).toBe(0);
+    await expiredAgo(120);
+    expect((await sweep(ctx.db)).orders).toBe(1);
+  });
+});
+
 it('база сама не даёт бронь без владельца или срока', async () => {
   const organizer = await register(ctx.app, 'organizer');
   const event = await publishedEvent(ctx.app, organizer);
