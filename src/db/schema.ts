@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   integer,
@@ -104,12 +105,17 @@ export const orders = pgTable(
     paymentId: varchar('payment_id', { length: 64 }).unique(),
     // Почему не прошла последняя оплата — покупатель видит это и может попробовать другую карту
     paymentError: varchar('payment_error', { length: 200 }),
+    // Деньги ещё не возвращены: шлюз не принял запрос. Уборка повторяет его, пока отметка не снята
+    refundPending: boolean('refund_pending').notNull().default(false),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index('orders_user').on(t.userId, t.createdAt),
+    index('orders_refund_pending')
+      .on(t.updatedAt)
+      .where(sql`refund_pending`),
     check('orders_total_positive', sql`${t.total} > 0`),
   ],
 );

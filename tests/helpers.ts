@@ -29,6 +29,8 @@ export class FakeGateway implements PaymentGateway {
   payments: (PaymentRequest & { paymentId: string })[] = [];
   refunds: { paymentId: string; amount: number }[] = [];
   fail = false;
+  /** Платежи, возврат которых шлюз сейчас отклоняет ошибкой. */
+  failRefunds = new Set<string>();
   private n = 0;
 
   createPayment(request: PaymentRequest) {
@@ -39,6 +41,7 @@ export class FakeGateway implements PaymentGateway {
   }
 
   refund(paymentId: string, amount: number) {
+    if (this.failRefunds.has(paymentId)) return Promise.reject(new Error('Шлюз недоступен'));
     this.refunds.push({ paymentId, amount });
     return Promise.resolve();
   }

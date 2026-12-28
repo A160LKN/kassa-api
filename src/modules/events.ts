@@ -2,6 +2,7 @@ import { and, asc, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import { events, orders, seats } from '../db/schema.js';
 import type { PaymentGateway } from '../gateway/gateway.js';
+import { sendRefunds } from './refunds.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { next } from '../domain/order-status.js';
 
@@ -67,7 +68,7 @@ export async function publishEvent(db: Database, id: number, organizerId: number
 
 /**
  * Отмена события: неоплаченные заказы отменяются, оплаченные — возвращаются через платёжный сервис.
- * Статусы меняются в транзакции, а запросы на возврат — после коммита.
+ * Статусы меняются в транзакции, а запросы на возврат — после коммита; непринятые шлюзом повторит уборка.
  */
 export async function cancelEvent(db: Database, gateway: PaymentGateway, id: number, organizerId: number) {
   const event = await ownEvent(db, id, organizerId);
@@ -79,12 +80,15 @@ export async function cancelEvent(db: Database, gateway: PaymentGateway, id: num
       .from(orders)
       .where(and(eq(orders.eventId, id), inArray(orders.status, ['pending_payment', 'paid'])))
       .for('update');
-    const toRefund: { paymentId: string; amount: number }[] = [];
+    const toRefund: string[] = [];
     for (const order of affected) {
       const status = next(order.status, order.status === 'paid' ? 'refund' : 'cancel');
-      await tx.update(orders).set({ status, updatedAt: new Date() }).where(eq(orders.id, order.id));
-      if (order.status === 'paid' && order.paymentId)
-        toRefund.push({ paymentId: order.paymentId, amount: order.total });
+      const refundPending = order.status === 'paid' && order.paymentId !== null;
+      await tx
+        .update(orders)
+        .set({ status, refundPending, updatedAt: new Date() })
+        .where(eq(orders.id, order.id));
+      if (refundPending) toRefund.push(order.id);
     }
     await tx
       .update(seats)
@@ -92,7 +96,7 @@ export async function cancelEvent(db: Database, gateway: PaymentGateway, id: num
       .where(and(eq(seats.eventId, id), eq(seats.status, 'held')));
     return toRefund;
   });
-  for (const refund of refunds) await gateway.refund(refund.paymentId, refund.amount);
+  await sendRefunds(db, gateway, refunds);
   return { refunded: refunds.length };
 }
 
