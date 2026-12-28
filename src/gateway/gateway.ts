@@ -10,6 +10,7 @@ export interface PaymentRequest {
 /** Платёжный сервис: создать платёж и вернуть деньги. Результат оплаты приходит позже — вебхуком. */
 export interface PaymentGateway {
   createPayment(request: PaymentRequest): Promise<{ paymentId: string }>;
+  /** Возврат. Может прийти повторно с тем же paymentId — второй раз деньги уходить не должны. */
   refund(paymentId: string, amount: number): Promise<void>;
 }
 

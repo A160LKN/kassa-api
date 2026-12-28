@@ -4,6 +4,7 @@ import { events, orderItems, orders, seats, webhookEvents } from '../db/schema.j
 import { next, TransitionError, type OrderAction, type OrderStatus } from '../domain/order-status.js';
 import type { PaymentGateway, WebhookPayload } from '../gateway/gateway.js';
 import { AppError, notFound } from '../lib/errors.js';
+import { sendRefunds } from './refunds.js';
 
 type OrderRow = typeof orders.$inferSelect;
 
@@ -17,7 +18,10 @@ function transition(order: OrderRow, action: OrderAction): OrderStatus {
 }
 
 export async function orderView(db: Database | Tx, id: string) {
-  const order = await db.query.orders.findFirst({ where: eq(orders.id, id) });
+  const order = await db.query.orders.findFirst({
+    where: eq(orders.id, id),
+    columns: { refundPending: false },
+  });
   if (!order) throw notFound('Заказ');
   const items = await db
     .select({
@@ -166,7 +170,7 @@ export type WebhookResult = 'paid' | 'failed' | 'refunded' | 'duplicate' | 'igno
  * не продаёт места (их могли уже купить другие) — деньги возвращаются.
  */
 export async function handlePaymentWebhook(db: Database, gateway: PaymentGateway, payload: WebhookPayload) {
-  let refund: { paymentId: string; amount: number } | null = null;
+  let refundId: string | null = null;
   const result = await db.transaction(async (tx): Promise<WebhookResult> => {
     const fresh = await tx
       .insert(webhookEvents)
@@ -199,11 +203,12 @@ export async function handlePaymentWebhook(db: Database, gateway: PaymentGateway
         .update(orders)
         .set({
           status: next(lateForPending ? next(order.status, 'expire') : order.status, 'late_payment'),
+          refundPending: true,
           updatedAt: new Date(),
         })
         .where(eq(orders.id, order.id));
       await freeSeatsOf(tx, order.id);
-      refund = { paymentId: payload.payment_id, amount: payload.amount };
+      refundId = order.id;
       return 'refunded';
     }
     if (order.status !== 'pending_payment') return 'ignored'; // уже оплачен, отменён — ничего не меняем
@@ -219,8 +224,8 @@ export async function handlePaymentWebhook(db: Database, gateway: PaymentGateway
     return 'paid';
   });
   // Возврат — после коммита: внешний вызов не держит транзакцию, а отметка уже сохранена
-  const pending = refund as { paymentId: string; amount: number } | null;
-  if (pending) await gateway.refund(pending.paymentId, pending.amount);
+  const pending = refundId as string | null;
+  if (pending) await sendRefunds(db, gateway, [pending]);
   return result;
 }
 

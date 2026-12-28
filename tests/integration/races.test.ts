@@ -287,7 +287,7 @@ it('фоновая уборка запускается по расписанию
   const logged: unknown[] = [];
   const log = { info: (data: unknown) => logged.push(data), error: () => undefined } as never;
 
-  const stop = startSweeper(ctx.db, 0.05, log);
+  const stop = startSweeper(ctx.db, ctx.gateway, 0.05, log);
   await expect.poll(() => logged.length, { timeout: 2000 }).toBeGreaterThan(0);
   stop();
   expect(logged[0]).toEqual({ orders: 0, seats: 1 });

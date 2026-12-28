@@ -13,7 +13,7 @@ const { db, pool } = createDb(config.DATABASE_URL);
 const webhookUrl = config.WEBHOOK_URL ?? `http://127.0.0.1:${config.PORT}/webhooks/payments`;
 const gateway = new SandboxGateway(webhookUrl, config.WEBHOOK_SECRET, 800, (m) => app.log.info(m));
 const app = await buildApp({ config, db, gateway });
-const stopSweeper = startSweeper(db, config.SWEEP_SECONDS, app.log);
+const stopSweeper = startSweeper(db, gateway, config.SWEEP_SECONDS, app.log);
 
 const shutdown = async () => {
   stopSweeper();

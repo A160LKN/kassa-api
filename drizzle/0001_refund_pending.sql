@@ -1,0 +1,2 @@
+ALTER TABLE "orders" ADD COLUMN "refund_pending" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE INDEX "orders_refund_pending" ON "orders" USING btree ("updated_at") WHERE refund_pending;

@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { buildApp } from '../../src/app.js';
 import { orders } from '../../src/db/schema.js';
 import { SandboxGateway } from '../../src/gateway/gateway.js';
+import { sweepRefunds } from '../../src/modules/refunds.js';
 import { signWebhook } from '../../src/lib/security.js';
 import {
   config,
@@ -377,6 +378,32 @@ describe('оплата и вебхук', () => {
     expect(await seatStatus(seat(0))).toMatchObject({ status: 'free' });
   });
 
+  it('поздняя оплата: шлюз не принял возврат — вебхук принят, возврат повторяет уборка', async () => {
+    await hold(buyer, [seat(0)]);
+    const created = (await order(buyer, [seat(0)])).json<{ id: string; total: number }>();
+    await pay(buyer, created.id);
+    await shared()
+      .db.update(orders)
+      .set({ expiresAt: sql`now() - interval '1 minute'` })
+      .where(eq(orders.id, created.id));
+    const payment = ctx.gateway.payments[0]?.paymentId ?? '';
+    ctx.gateway.failRefunds.add(payment);
+
+    const hook = await webhook(ctx.app, {
+      event_id: eventId(),
+      type: 'payment.succeeded',
+      payment_id: payment,
+      order_id: created.id,
+      amount: created.total,
+    });
+    expect(hook.json()).toEqual({ result: 'refunded' });
+    expect(ctx.gateway.refunds).toEqual([]);
+
+    ctx.gateway.failRefunds.clear();
+    await sweepRefunds(ctx.db, ctx.gateway);
+    expect(ctx.gateway.refunds).toEqual([{ paymentId: payment, amount: created.total }]);
+  });
+
   it('просроченный заказ нельзя оплатить', async () => {
     await hold(buyer, [seat(0)]);
     const created = (await order(buyer, [seat(0)])).json<{ id: string }>();
@@ -462,6 +489,29 @@ describe('оплата и вебхук', () => {
 });
 
 describe('отмена события', () => {
+  it('шлюз не принял возврат — остальные уходят, а этот повторяет уборка', async () => {
+    const first = await paidOrder([seat(0)]);
+    const second = await paidOrder([seat(1)]);
+    const [failing, ok] = ctx.gateway.payments.map((p) => p.paymentId);
+    ctx.gateway.failRefunds.add(failing ?? '');
+
+    const r = await ctx.app.inject({
+      method: 'POST',
+      url: `/events/${event.id}/cancel`,
+      headers: organizer.headers,
+    });
+    expect(r.statusCode).toBe(200);
+    expect(ctx.gateway.refunds.map((x) => x.paymentId)).toEqual([ok]);
+    expect((await view(buyer, first.id)).status).toBe('refunded');
+    expect((await view(buyer, second.id)).status).toBe('refunded');
+
+    expect(await sweepRefunds(ctx.db, ctx.gateway)).toEqual({ refunded: 0, failed: 1 });
+    ctx.gateway.failRefunds.clear();
+    expect(await sweepRefunds(ctx.db, ctx.gateway)).toEqual({ refunded: 1, failed: 0 });
+    expect(await sweepRefunds(ctx.db, ctx.gateway)).toEqual({ refunded: 0, failed: 0 });
+    expect(ctx.gateway.refunds.map((x) => x.paymentId)).toEqual([ok, failing]);
+  });
+
   it('оплаченные заказы возвращаются, неоплаченные отменяются, брони снимаются', async () => {
     const paid = await paidOrder([seat(0)]);
     const other = await register(ctx.app);
