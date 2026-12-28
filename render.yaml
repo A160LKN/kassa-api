@@ -6,7 +6,7 @@ services:
     plan: free
     region: frankfurt
     healthCheckPath: /health
-    autoDeploy: true
+    autoDeployTrigger: checksPass # деплой только после зелёных проверок CI
     envVars:
       - key: DATABASE_URL
         sync: false
