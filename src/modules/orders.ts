@@ -235,10 +235,11 @@ export async function sweep(db: Database): Promise<{ orders: number; seats: numb
       .update(orders)
       .set({ status: 'expired', updatedAt: new Date() })
       // Заказ с идущей оплатой ждёт вебхук ещё час — потом считается истёкшим (поздняя оплата вернётся)
+      // Внешние скобки обязательны: and() не оборачивает sql``, и без них OR отменяет проверку статуса
       .where(
         and(
           eq(orders.status, 'pending_payment'),
-          sql`(${orders.paymentId} IS NULL AND ${orders.expiresAt} < now()) OR ${orders.expiresAt} < now() - interval '1 hour'`,
+          sql`((${orders.paymentId} IS NULL AND ${orders.expiresAt} < now()) OR ${orders.expiresAt} < now() - interval '1 hour')`,
         ),
       )
       .returning({ id: orders.id });
